@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+.wrangler/
+*.log
+
+# Your own data. Keep it out of a public fork.
+# (The example files in data/, profile/ and applications/example-co-engineer/ are tracked.)
+digests/*.md
+site/

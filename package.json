@@ -1,0 +1,14 @@
+{
+  "name": "job-hunt-kit",
+  "version": "0.1.0",
+  "description": "A local job hunt command center: dashboard, board checker and plain-file tracking.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node dashboard/server.mjs",
+    "check-boards": "node scripts/check-boards.mjs",
+    "test": "node test/smoke.mjs"
+  }
+}

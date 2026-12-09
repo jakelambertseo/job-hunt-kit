@@ -1,0 +1,5 @@
+[
+  { "company": "Example Co", "platform": "greenhouse", "slug": "example-co" },
+  { "company": "Sample Labs", "platform": "lever", "slug": "sample-labs" },
+  { "company": "Demo Systems", "platform": "ashby", "slug": "demo-systems" }
+]

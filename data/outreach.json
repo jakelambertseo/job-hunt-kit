@@ -1,0 +1,12 @@
+[
+  {
+    "id": "o-example-1",
+    "date": "2026-01-03",
+    "person": "Sam Sample",
+    "company": "Sample Labs",
+    "channel": "LinkedIn",
+    "status": "Sent",
+    "followUp": "2026-01-08",
+    "message": "Invented example: short note asking about the backend team."
+  }
+]

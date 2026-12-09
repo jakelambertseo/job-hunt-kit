@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Hunt Command Center</title>
+<style>
+  :root { --bg:#f5f3ee; --card:#fff; --ink:#1d2327; --mute:#687076; --line:#ddd8cc; --accent:#1f5f8b; --good:#2d7a46; --bad:#b3402f; --warn:#a56a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 20px; background:var(--ink); color:#fff; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  nav button { background:none; border:0; color:#c9d1d6; font:inherit; padding:6px 10px; cursor:pointer; border-radius:4px; }
+  nav button.on { background:#39434a; color:#fff; }
+  header .right { margin-left:auto; display:flex; gap:8px; }
+  main { padding:20px; max-width:1400px; margin:0 auto; }
+  button, select, input, textarea { font:inherit; }
+  .btn { background:var(--accent); color:#fff; border:0; padding:6px 12px; border-radius:4px; cursor:pointer; }
+  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .btn.small { padding:2px 8px; font-size:12px; }
+  input, select, textarea { border:1px solid var(--line); border-radius:4px; padding:5px 7px; background:#fff; color:var(--ink); width:100%; }
+  textarea { resize:vertical; font-family:ui-monospace, Consolas, monospace; font-size:13px; }
+  label { display:block; font-size:12px; color:var(--mute); margin-bottom:8px; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:14px; margin-bottom:16px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin-bottom:16px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:10px 14px; }
+  .stat b { display:block; font-size:22px; }
+  .stat span { color:var(--mute); font-size:12px; }
+  .board { display:grid; grid-template-columns:repeat(5, minmax(200px,1fr)); gap:12px; align-items:start; overflow-x:auto; }
+  .col { background:#ebe7dd; border-radius:6px; padding:8px; min-height:120px; }
+  .col h3 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; margin:2px 4px 8px; color:var(--mute); }
+  .job { background:var(--card); border:1px solid var(--line); border-radius:5px; padding:8px 10px; margin-bottom:8px; cursor:pointer; }
+  .job:hover { border-color:var(--accent); }
+  .job b { display:block; }
+  .job small { color:var(--mute); display:block; }
+  .score { float:right; font-weight:600; font-size:12px; padding:1px 6px; border-radius:10px; background:#eee; }
+  .score.hi { background:#d8eedd; color:var(--good); } .score.mid { background:#fbeccb; color:var(--warn); }
+  .due { color:var(--bad); font-weight:600; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; color:var(--mute); font-weight:500; padding:4px; }
+  td { padding:3px 4px; vertical-align:top; }
+  .row { display:flex; gap:10px; align-items:center; padding:7px 0; border-bottom:1px solid var(--line); }
+  .row:last-child { border:0; } .row .grow { flex:1; }
+  .empty { color:var(--mute); padding:8px 0; }
+  dialog { border:1px solid var(--line); border-radius:8px; padding:0; width:min(1100px, 96vw); max-height:94vh; }
+  dialog::backdrop { background:rgba(0,0,0,.4); }
+  .dlg { padding:18px; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:0 12px; }
+  .two { display:grid; grid-template-columns:1.4fr 1fr; gap:16px; }
+  .tabs { display:flex; gap:4px; margin-bottom:6px; }
+  .tabs button { border:1px solid var(--line); background:#fff; padding:4px 10px; border-radius:4px 4px 0 0; cursor:pointer; }
+  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .chip { display:inline-block; padding:2px 8px; margin:0 4px 5px 0; border-radius:10px; font-size:12px; cursor:pointer; }
+  .chip.hit { background:#d8eedd; color:var(--good); } .chip.miss { background:#f6d9d3; color:var(--bad); }
+  .bar { height:8px; background:#eee; border-radius:4px; overflow:hidden; margin:6px 0 10px; }
+  .bar i { display:block; height:100%; background:var(--good); }
+  .foot { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  pre.resume { white-space:pre-wrap; font:13px/1.5 ui-monospace, Consolas, monospace; margin:0; }
+  #toast { position:fixed; bottom:16px; right:16px; background:var(--ink); color:#fff; padding:8px 14px; border-radius:4px; opacity:0; transition:opacity .2s; }
+  #toast.on { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Job Hunt Command Center</h1>
+  <nav id="nav"></nav>
+  <div class="right">
+    <button class="btn ghost" data-act="site">Website</button>
+    <button class="btn" data-act="add">+ Add job</button>
+  </div>
+</header>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+
+<script>
+const STATUSES = ['Found', 'Shortlist', 'Applied', 'Interview', 'Offer', 'Rejected', 'Withdrawn'];
+const COLUMNS = [['Found', ['Found']], ['Shortlist', ['Shortlist']], ['Applied', ['Applied']],
+  ['Interview / Offer', ['Interview', 'Offer']], ['Closed', ['Rejected', 'Withdrawn']]];
+const VIEWS = ['Today', 'Pipeline', 'Outreach', 'Resume'];
+const FILES = [['jd.md', 'Job description'], ['resume.md', 'Tailored resume'], ['cover-letter.md', 'Cover letter'], ['notes.md', 'Interview notes']];
+const STOP = new Set(('a an the and or but if of to in on for with at by from as is are was were be been being this that these those it its ' +
+  'you your we our us they their them will can may must should would could have has had do does did not no all any each more most other ' +
+  'such than then so up out about into over across per via etc who what when where which how why also new use using used work working ' +
+  'role team teams job company including include within well strong ability able experience years year plus preferred required ' +
+  'requirements responsibilities qualifications skills knowledge understanding excellent position candidate looking join help make ' +
+  'ensure provide support develop drive lead build manage best high business time day one two three both while through their there ' +
+  'equal opportunity employer benefits salary pay range based').split(' '));
+
+let state = { jobs: [], outreach: [], resume: '', hasSite: false };
+let view = localStorage.getItem('view') || 'Today';
+let open = null;   // { job, files, tab }
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const today = () => new Date().toLocaleDateString('en-CA');
+const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'job';
+
+async function api(method, url, body, text) {
+  const r = await fetch(url, { method, headers: { 'x-jobhunt': '1' }, body: body === undefined ? undefined : text ? body : JSON.stringify(body) });
+  if (!r.ok) throw new Error(`${method} ${url}: ${r.status}`);
+  return r.json();
+}
+const rowUrl = (kind, id) => `/api/data/${kind}/${encodeURIComponent(id)}`;
+const done = (kind) => (rows) => { state[kind] = rows; toast('Saved'); };
+const save = (kind, row) => api('PUT', rowUrl(kind, row.id), row).then(done(kind)).catch((e) => toast(e.message));
+const remove = (kind, id) => api('DELETE', rowUrl(kind, id)).then(done(kind)).catch((e) => toast(e.message));
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1500); }
+
+// ---- keywords -------------------------------------------------------------
+function extractKeywords(jd, limit = 24) {
+  const words = jd.toLowerCase().match(/[a-z][a-z0-9+#./-]*[a-z0-9+#]|[a-z]/g) || [];
+  const count = new Map();
+  const bump = (k, n) => count.set(k, (count.get(k) || 0) + n);
+  words.forEach((w, i) => {
+    if (STOP.has(w) || w.length < 3) return;
+    bump(w, 1);
+    const next = words[i + 1];
+    if (next && !STOP.has(next) && next.length >= 3) bump(`${w} ${next}`, 1.6);
+  });
+  const ranked = [...count].filter(([k, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  const picked = [];
+  for (const k of ranked) {   // drop single words already covered by a picked phrase
+    if (picked.some((p) => p.includes(k) || k.includes(p))) continue;
+    picked.push(k);
+    if (picked.length >= limit) break;
+  }
+  return picked;
+}
+const hasTerm = (text, term) => new RegExp('(?<![a-z0-9])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z0-9])', 'i').test(text);   // whole words only
+
+// ---- views ----------------------------------------------------------------
+function render() {
+  $('#nav').innerHTML = VIEWS.map((v) => `<button class="${v === view ? 'on' : ''}" data-view="${v}">${v}</button>`).join('');
+  $('#main').innerHTML = ({ Today: viewToday, Pipeline: viewPipeline, Outreach: viewOutreach, Resume: viewResume })[view]();
+}
+
+function viewToday() {
+  const n = (...s) => state.jobs.filter((j) => s.includes(j.status)).length;
+  const applied = state.jobs.filter((j) => j.dateApplied).length;
+  const interviews = state.jobs.filter((j) => j.dateApplied && (j.reachedInterview || ['Interview', 'Offer'].includes(j.status))).length;
+  const week = plusDays(-7);
+  const dueJobs = state.jobs.filter((j) => j.followUp && j.followUp <= today() && ['Applied', 'Interview'].includes(j.status));
+  const dueOut = state.outreach.filter((o) => o.followUp && o.followUp <= today() && o.status !== 'Done');
+  const top = state.jobs.filter((j) => ['Found', 'Shortlist'].includes(j.status) && j.score >= 60).sort((a, b) => b.score - a.score).slice(0, 6);
+  const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  return `
+    <div class="stats">
+      ${stat(state.jobs.length, 'jobs tracked')}${stat(n('Found', 'Shortlist'), 'to decide')}${stat(applied, 'applied')}
+      ${stat(state.jobs.filter((j) => j.dateApplied >= week).length, 'applied, last 7 days')}
+      ${stat(interviews, 'reached interview')}${stat(applied ? Math.round(interviews / applied * 100) + '%' : '-', 'interview rate')}
+      ${stat(n('Offer'), 'offers')}
+    </div>
+    <div class="card"><h2>Follow-ups due</h2>
+      ${dueJobs.map((j) => `<div class="row"><div class="grow"><b>${esc(j.company)}</b> · ${esc(j.role)} <span class="due">due ${esc(j.followUp)}</span></div>
+        <button class="btn ghost small" data-act="open" data-id="${esc(j.id)}">Open</button>
+        <button class="btn small" data-act="snooze-job" data-id="${esc(j.id)}">Done, next in 7 days</button></div>`).join('')}
+      ${dueOut.map((o) => `<div class="row"><div class="grow"><b>${esc(o.person)}</b> · ${esc(o.company)} (${esc(o.channel)}) <span class="due">due ${esc(o.followUp)}</span></div>
+        <button class="btn small" data-act="snooze-out" data-id="${esc(o.id)}">Done, next in 7 days</button></div>`).join('')}
+      ${dueJobs.length + dueOut.length ? '' : '<div class="empty">Nothing due.</div>'}
+    </div>
+    <div class="card"><h2>Best open roles</h2>
+      ${top.map((j) => `<div class="row"><div class="grow">${scoreTag(j)} <b>${esc(j.company)}</b> · ${esc(j.role)}<br><small>${esc(j.scoreNotes || '')}</small></div>
+        <button class="btn ghost small" data-act="open" data-id="${esc(j.id)}">Open</button></div>`).join('') || '<div class="empty">No scored roles at 60 or more. Ask Claude to "find jobs" or paste a job description.</div>'}
+    </div>`;
+}
+
+const scoreTag = (j) => j.score == null || j.score === '' ? '' : `<span class="score ${j.score >= 80 ? 'hi' : j.score >= 60 ? 'mid' : ''}">${esc(j.score)}</span>`;
+
+function viewPipeline() {
+  return `<div class="board">${COLUMNS.map(([name, sts]) => {
+    const list = state.jobs.filter((j) => sts.includes(j.status)).sort((a, b) => (b.score || 0) - (a.score || 0));
+    return `<div class="col"><h3>${name} (${list.length})</h3>${list.map((j) => `
+      <div class="job" data-act="open" data-id="${esc(j.id)}">${scoreTag(j)}<b>${esc(j.company)}</b>${esc(j.role)}
+      <small>${esc([j.location, j.comp].filter(Boolean).join(' · '))}</small>
+      ${j.followUp ? `<small class="${j.followUp <= today() ? 'due' : ''}">follow up ${esc(j.followUp)}</small>` : ''}</div>`).join('')}</div>`;
+  }).join('')}</div>`;
+}
+
+function viewOutreach() {
+  const cell = (o, k, type = 'text') => `<td><input type="${type}" value="${esc(o[k])}" data-out="${esc(o.id)}" data-k="${k}"></td>`;
+  return `<div class="card"><h2>Outreach</h2>
+    <table><tr><th>Date</th><th>Person</th><th>Company</th><th>Channel</th><th>Status</th><th>Follow up</th><th>Message / notes</th><th></th></tr>
+    ${state.outreach.map((o) => `<tr>${cell(o, 'date', 'date')}${cell(o, 'person')}${cell(o, 'company')}${cell(o, 'channel')}
+      <td><select data-out="${esc(o.id)}" data-k="status">${['Sent', 'Replied', 'Call booked', 'Referred', 'Done'].map((s) => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+      ${cell(o, 'followUp', 'date')}${cell(o, 'message')}
+      <td><button class="btn ghost small" data-act="del-out" data-id="${esc(o.id)}">x</button></td></tr>`).join('')}
+    </table>
+    <div class="foot"><button class="btn" data-act="add-out">+ Add contact</button></div></div>`;
+}
+
+function viewResume() {
+  const todo = (state.resume.match(/TODO/g) || []).length;
+  return `<div class="card"><h2>Master resume <small style="font-weight:400;color:var(--mute)">profile/master-resume.md · edit the file, or ask Claude</small></h2>
+    ${todo ? `<p class="due">${todo} TODO items left. Scores and keyword matches are weak until they are filled in.</p>` : ''}
+    <pre class="resume">${esc(state.resume)}</pre>
+    <div class="foot"><a class="btn ghost" href="/print/master" target="_blank">Print / save as PDF</a></div></div>`;
+}
+
+// ---- job dialog -----------------------------------------------------------
+async function openJob(job) {
+  open = { job, files: await api('GET', `/api/app/${job.slug}`), tab: 'jd.md' };
+  open.saved = { ...open.files };
+  renderJob();
+  if (!$('#dlg').open) $('#dlg').showModal();
+}
+
+function renderJob() {
+  const { job, files, tab } = open;
+  const f = (k, label, type = 'text') => `<label>${label}<input type="${type}" data-f="${k}" value="${esc(job[k])}"></label>`;
+  $('#dlg').innerHTML = `<div class="dlg">
+    <div class="grid">
+      ${f('company', 'Company')}${f('role', 'Role')}${f('location', 'Location')}${f('comp', 'Pay')}
+      <label style="grid-column:span 2">Link<input data-f="url" value="${esc(job.url)}"></label>${f('source', 'Source')}
+      <label>Status<select data-f="status">${STATUSES.map((s) => `<option ${s === job.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+      ${f('score', 'Score (0-100)', 'number')}${f('dateApplied', 'Applied on', 'date')}${f('followUp', 'Follow up on', 'date')}
+      <label>Score notes<input data-f="scoreNotes" value="${esc(job.scoreNotes)}"></label>
+    </div>
+    <div class="two">
+      <div>
+        <div class="tabs">${FILES.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
+        <textarea id="filetext" rows="20" placeholder="${tab === 'jd.md' ? 'Paste the job description here.' : 'Ask Claude to write this, or type it here.'}">${esc(files[tab])}</textarea>
+      </div>
+      <div id="kw"></div>
+    </div>
+    <div class="foot">
+      <button class="btn" data-act="save-job">Save</button>
+      <button class="btn ghost" data-act="prompt">Copy "apply" prompt for Claude</button>
+      <a class="btn ghost" href="/print/${job.slug}/resume.md" target="_blank">Print resume</a>
+      <a class="btn ghost" href="/print/${job.slug}/cover-letter.md" target="_blank">Print cover letter</a>
+      ${/^https?:/i.test(job.url) ? `<a class="btn ghost" href="${esc(job.url)}" target="_blank" rel="noopener">Open posting</a>` : ''}
+      <span style="flex:1"></span>
+      <button class="btn ghost" data-act="del-job">Delete</button>
+      <button class="btn ghost" data-act="close">Close</button>
+    </div></div>`;
+  renderKeywords();
+}
+
+function renderKeywords() {
+  const { job, files } = open;
+  const kws = job.keywords?.length ? job.keywords : extractKeywords(files['jd.md']);
+  const tailored = files['resume.md'].trim();
+  const text = (tailored || state.resume).split('\n').filter((l) => !l.includes('TODO')).join('\n');   // unfilled lines prove nothing
+  const hits = kws.filter((k) => hasTerm(text, k));
+  const pct = kws.length ? Math.round(hits.length / kws.length * 100) : 0;
+  $('#kw').innerHTML = `<h2>Keywords</h2>
+    ${kws.length ? `<div>${pct}% of ${kws.length} found in the ${tailored ? 'tailored' : 'master'} resume</div><div class="bar"><i style="width:${pct}%"></i></div>` : '<div class="empty">Paste the job description to see its keywords.</div>'}
+    <div>${kws.map((k) => `<span class="chip ${hasTerm(text, k) ? 'hit' : 'miss'}" data-kw="${esc(k)}" title="Click to remove">${esc(k)}</span>`).join('')}</div>
+    <div class="row"><input id="kwnew" placeholder="Add a keyword"><button class="btn small" data-act="kw-add">Add</button>
+      <button class="btn ghost small" data-act="kw-reset">Re-read</button></div>
+    <small style="color:var(--mute)">Green: the resume has it. Red: missing. Add a red keyword to the resume only if it is true.</small>`;
+}
+
+function readJobForm() {
+  const { job, files, tab } = open;
+  document.querySelectorAll('#dlg [data-f]').forEach((el) => { job[el.dataset.f] = el.type === 'number' ? (el.value === '' ? null : Number(el.value)) : el.value; });
+  files[tab] = $('#filetext').value;
+}
+
+async function saveJob() {
+  const { job, files } = open;
+  const before = job.status;
+  readJobForm();
+  if (!job.company.trim() || !job.role.trim()) return toast('Company and role are required');
+  if (!job.slug) {
+    const base = slugify(`${job.company} ${job.role}`);
+    let slug = base;
+    for (let n = 2; state.jobs.some((j) => j.slug === slug); n++) slug = `${base}-${n}`;
+    job.id = job.slug = slug;
+  }
+  if (job.status === 'Applied' && before !== 'Applied') {
+    job.dateApplied ||= today();
+    job.followUp ||= plusDays(7);
+  }
+  if (['Interview', 'Offer'].includes(job.status)) job.reachedInterview = true;
+  for (const [name] of FILES) if (files[name] !== open.saved?.[name]) await api('PUT', `/api/app/${job.slug}/${name}`, files[name], true);
+  open.saved = { ...files };
+  await save('jobs', job);
+  render(); renderJob();
+}
+
+// ---- events ---------------------------------------------------------------
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-view],[data-act],[data-tab],[data-kw]');
+  if (!el) return;
+  const d = el.dataset;
+  if (d.view) { view = d.view; localStorage.setItem('view', view); return render(); }
+  if (d.tab) { readJobForm(); open.tab = d.tab; return renderJob(); }
+  if (d.kw) { readJobForm(); open.job.keywords = (open.job.keywords?.length ? open.job.keywords : extractKeywords(open.files['jd.md'])).filter((k) => k !== d.kw); return renderKeywords(); }
+  const job = state.jobs.find((j) => j.id === d.id);
+  const out = state.outreach.find((o) => o.id === d.id);
+  switch (d.act) {
+    case 'site': return state.hasSite ? window.open('/site/') : toast('No site yet: ask Claude to "update the site"');
+    case 'add': open = { job: { id: '', slug: '', company: '', role: '', url: '', location: '', comp: '', source: '', status: 'Found', score: null, scoreNotes: '',
+        dateFound: today(), dateApplied: '', followUp: '', keywords: [], notes: '' }, files: Object.fromEntries(FILES.map(([k]) => [k, ''])), tab: 'jd.md' };
+      open.saved = { ...open.files };
+      renderJob(); return $('#dlg').showModal();
+    case 'open': return openJob(job);
+    case 'close': return $('#dlg').close();
+    case 'save-job': return saveJob().catch((err) => toast(err.message));
+    case 'del-job':
+      if (!confirm('Remove this job from the tracker? Its files in applications/ stay.')) return;
+      $('#dlg').close(); if (open.job.id) await remove('jobs', open.job.id); return render();
+    case 'prompt':
+      if (!open.job.slug) return toast('Save the job first');
+      await navigator.clipboard.writeText(`Apply to ${open.job.company}, ${open.job.role} (applications/${open.job.slug}).`);
+      return toast('Copied. Paste it into Claude Code in the job-hunt folder.');
+    case 'kw-add': { const v = $('#kwnew').value.trim().toLowerCase(); if (!v) return; readJobForm();
+      const cur = open.job.keywords?.length ? open.job.keywords : extractKeywords(open.files['jd.md']);
+      open.job.keywords = [...new Set([...cur, v])]; return renderKeywords(); }
+    case 'kw-reset': readJobForm(); open.job.keywords = []; return renderKeywords();
+    case 'snooze-job': job.followUp = plusDays(7); await save('jobs', job); return render();
+    case 'snooze-out': out.followUp = plusDays(7); await save('outreach', out); return render();
+    case 'add-out': await save('outreach', { id: 'o' + Date.now(), date: today(), person: '', company: '', channel: 'LinkedIn', status: 'Sent', followUp: plusDays(5), message: '' }); return render();
+    case 'del-out': if (!confirm('Delete this contact?')) return; await remove('outreach', out.id); return render();
+  }
+});
+document.addEventListener('change', (e) => {
+  const d = e.target.dataset;
+  if (d.out) { const row = state.outreach.find((o) => o.id === d.out); row[d.k] = e.target.value; save('outreach', row); }
+});
+
+const load = () => api('GET', '/api/state').then((s) => { state = s; render(); }).catch((e) => { $('#main').textContent = e.message; });
+window.addEventListener('focus', () => { if (!$('#dlg').open) load(); });   // pick up edits Claude made to the files
+load();
+</script>
+</body>
+</html>

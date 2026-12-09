@@ -1,0 +1,4 @@
+{
+  "include": ["software engineer", "backend", "platform engineer", "developer"],
+  "exclude": ["intern", "junior", "sales", "recruiter"]
+}
